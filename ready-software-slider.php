@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit; // Exit if accessed directly
 }
 
-// ১. "Software Slide" কাস্টম পোস্ট টাইপ (আগের মতোই)
+
 function rss_register_software_cpt_v4() {
     $labels = array(
         'name'          => _x( 'Software Slides', 'Post type general name', 'rss-slider' ),
@@ -41,7 +41,6 @@ function rss_register_software_cpt_v4() {
 }
 add_action( 'init', 'rss_register_software_cpt_v4' );
 
-// ২. বাটনের জন্য কাস্টম মেটাবক্স (আগের মতোই)
 function rss_add_button_metabox_v4() {
     add_meta_box( 'rss_button_link', 'Slide Button Settings', 'rss_button_metabox_html_v4', 'software_slide', 'side', 'default' );
 }
@@ -51,6 +50,13 @@ function rss_button_metabox_html_v4( $post ) {
     wp_nonce_field( 'rss_save_button_data', 'rss_button_nonce' );
     $btn_text = get_post_meta( $post->ID, '_rss_btn_text', true );
     $btn_link = get_post_meta( $post->ID, '_rss_btn_link', true );
+    // New: simple comma-separated tags (stored as array in meta)
+    $tags      = get_post_meta( $post->ID, '_rss_tags', true );
+    if ( is_array( $tags ) ) {
+        $tags_val = implode( ', ', array_map( 'sanitize_text_field', $tags ) );
+    } else {
+        $tags_val = is_string( $tags ) ? $tags : '';
+    }
     ?>
     <p><label for="rss_btn_text_field"><strong>Button Text:</strong></label><br>
         <input type="text" id="rss_btn_text_field" name="rss_btn_text" value="<?php echo esc_attr( $btn_text ); ?>" class="widefat">
@@ -58,10 +64,13 @@ function rss_button_metabox_html_v4( $post ) {
     <p><label for="rss_btn_link_field"><strong>Button Link (URL):</strong></label><br>
         <input type="url" id="rss_btn_link_field" name="rss_btn_link" value="<?php echo esc_attr( $btn_link ); ?>" class="widefat">
     </p>
+    <p><label for="rss_tags_field"><strong><?php esc_html_e( 'Tags (comma separated, max 3)', 'rss-slider' ); ?>:</strong></label><br>
+        <input type="text" id="rss_tags_field" name="rss_tags" value="<?php echo esc_attr( $tags_val ); ?>" class="widefat" placeholder="SaaS, HR, AI">
+        <span class="description"><?php esc_html_e( 'Add up to 3 short tags that appear on the card.', 'rss-slider' ); ?></span>
+    </p>
     <?php
 }
 
-// ৩. মেটাবক্সের ডেটা সেভ করা (আগের মতোই)
 function rss_save_button_data_v4( $post_id ) {
     if ( ! isset( $_POST['rss_button_nonce'] ) || ! wp_verify_nonce( $_POST['rss_button_nonce'], 'rss_save_button_data' ) ) return;
     if ( ! current_user_can( 'edit_post', $post_id ) ) return;
@@ -72,6 +81,14 @@ function rss_save_button_data_v4( $post_id ) {
     }
     if ( isset( $_POST['rss_btn_link'] ) ) {
         update_post_meta( $post_id, '_rss_btn_link', sanitize_url( $_POST['rss_btn_link'] ) );
+    }
+    // Save tags (limit to 3)
+    if ( isset( $_POST['rss_tags'] ) ) {
+        $raw  = wp_unslash( $_POST['rss_tags'] );
+        $bits = array_filter( array_map( 'trim', explode( ',', (string) $raw ) ) );
+        $bits = array_map( 'sanitize_text_field', $bits );
+        $bits = array_slice( $bits, 0, 3 );
+        update_post_meta( $post_id, '_rss_tags', $bits );
     }
 }
 add_action( 'save_post_software_slide', 'rss_save_button_data_v4' );
@@ -215,6 +232,26 @@ function rss_inline_slider_styles_v4() {
                 }
                 .rss-card-button:hover { filter: brightness(0.92); color: #ffffff; transform: translateY(-1px); }
 
+        /* --- tags --- */
+        .rss-card-tags { 
+            display: flex; 
+            flex-wrap: wrap; 
+            gap: 8px; 
+            margin: 0 0 10px 0; 
+            padding: 0; 
+            list-style: none; 
+        }
+        .rss-tag { 
+            background: var(--rss-tag-bg, #eef6ff); 
+            color: var(--rss-tag-text, #1a73e8); 
+            border: 1px solid rgba(26,115,232,.15);
+            font-size: 12px; 
+            line-height: 1; 
+            padding: 6px 10px; 
+            border-radius: 999px; 
+            white-space: nowrap;
+        }
+
         /* --- রেসপন্সিভ ডিজাইন --- */
         /* @media (max-width: 768px) {
           .rss-card {
@@ -311,6 +348,10 @@ function rss_slider_shortcode_v4( $atts ) {
                         <?php while ( $software_query->have_posts() ) : $software_query->the_post(); 
                             $btn_text = get_post_meta( get_the_ID(), '_rss_btn_text', true );
                             $btn_link = get_post_meta( get_the_ID(), '_rss_btn_link', true );
+                            $tags     = get_post_meta( get_the_ID(), '_rss_tags', true );
+                            if ( is_string( $tags ) ) { $tags = array_filter( array_map( 'trim', explode( ',', $tags ) ) ); }
+                            if ( ! is_array( $tags ) ) { $tags = array(); }
+                            $tags = array_slice( array_map( 'esc_html', $tags ), 0, 3 );
                         ?>
                             <li class="splide__slide">
                                 <div class="rss-card">
@@ -321,7 +362,15 @@ function rss_slider_shortcode_v4( $atts ) {
                                         </div>
                                     <?php endif; ?>
                                     <div class="rss-card-content-wrapper">
+                                        
                                         <h3 class="rss-card-title"><?php the_title(); ?></h3>
+                                        <?php if ( ! empty( $tags ) ) : ?>
+                                            <ul class="rss-card-tags">
+                                                <?php foreach ( $tags as $tg ) : ?>
+                                                    <li class="rss-tag"><?php echo $tg; ?></li>
+                                                <?php endforeach; ?>
+                                            </ul>
+                                        <?php endif; ?>
                                         <div class="rss-card-description">
                                             <?php the_content(); ?>
                                         </div>
@@ -408,6 +457,7 @@ function rss_handle_add_software_slide_v4() {
     $image_id    = isset( $_POST['rss_image_id'] ) ? absint( $_POST['rss_image_id'] ) : 0;
     $btn_text    = isset( $_POST['rss_btn_text'] ) ? sanitize_text_field( wp_unslash( $_POST['rss_btn_text'] ) ) : '';
     $btn_link    = isset( $_POST['rss_btn_link'] ) ? esc_url_raw( wp_unslash( $_POST['rss_btn_link'] ) ) : '';
+    $tags_raw    = isset( $_POST['rss_tags'] ) ? wp_unslash( $_POST['rss_tags'] ) : '';
 
     if ( empty( $title ) ) {
         wp_safe_redirect( admin_url( 'edit.php?post_type=software_slide&page=rss-add-software-slide&rss_err=missing_title' ) );
@@ -436,6 +486,14 @@ function rss_handle_add_software_slide_v4() {
     }
     if ( ! empty( $btn_link ) ) {
         update_post_meta( $post_id, '_rss_btn_link', $btn_link );
+    }
+
+    // Save tags
+    if ( ! empty( $tags_raw ) ) {
+        $bits = array_filter( array_map( 'trim', explode( ',', (string) $tags_raw ) ) );
+        $bits = array_map( 'sanitize_text_field', $bits );
+        $bits = array_slice( $bits, 0, 3 );
+        update_post_meta( $post_id, '_rss_tags', $bits );
     }
 
     // Redirect to list with success notice
@@ -527,6 +585,13 @@ function rss_render_add_slide_page_v4() {
                         <th scope="row"><label for="rss_btn_link"><?php esc_html_e( 'Button Link (URL, optional)', 'rss-slider' ); ?></label></th>
                         <td>
                             <input name="rss_btn_link" id="rss_btn_link" type="url" class="regular-text code" placeholder="https://" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="rss_tags"><?php esc_html_e( 'Tags (comma separated)', 'rss-slider' ); ?></label></th>
+                        <td>
+                            <input name="rss_tags" id="rss_tags" type="text" class="regular-text" placeholder="SaaS, HR, AI" />
+                            <p class="description"><?php esc_html_e( 'Add up to 3 short tags for this slide.', 'rss-slider' ); ?></p>
                         </td>
                     </tr>
                 </tbody>
