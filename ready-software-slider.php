@@ -298,10 +298,10 @@ function rss_slider_shortcode_v4( $atts ) {
                 data-per-page-mobile="<?php echo esc_attr( $atts['per_page_mobile'] ); ?>"
             >
                  <div class="splide__arrows">
-                    <button class="splide__arrow splide__arrow--next">
+                    <button class="splide__arrow splide__arrow--prev">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-right" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"/></svg>
                     </button>
-                    <button class="splide__arrow splide__arrow--prev">
+                    <button class="splide__arrow splide__arrow--next">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-left" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0z"/></svg>
                     </button>
                     
@@ -346,7 +346,7 @@ function rss_slider_shortcode_v4( $atts ) {
 }
 add_shortcode( 'software_slider', 'rss_slider_shortcode_v4' );
 
-// ৭. অ্যাক্টিভেশন হুক (আগের মতোই)
+
 function rss_activate_plugin_v4() {
     rss_register_software_cpt_v4();
     flush_rewrite_rules();
